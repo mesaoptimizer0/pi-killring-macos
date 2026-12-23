@@ -1,0 +1,22 @@
+{
+  "name": "pi-killring",
+  "version": "0.1.0",
+  "description": "pi extension: mirror the editor kill ring (Ctrl+K / Ctrl+U / Ctrl+Y / Alt+Y) with the macOS clipboard in both directions.",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "clipboard",
+    "kill-ring",
+    "emacs"
+  ],
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "TZ=UTC node --test"
+  },
+  "pi": {
+    "extensions": [
+      "./extensions"
+    ]
+  }
+}
