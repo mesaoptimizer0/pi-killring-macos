@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { KillRingClipboardSync, type Clipboard, type KillRingLike } from "../extensions/lib/sync.ts";
+import {
+	KillRingClipboardSync,
+	expandKillRingPushes,
+	expandPasteMarkers,
+	type Clipboard,
+	type KillRingLike,
+} from "../extensions/lib/sync.ts";
 
 /** Mirrors the semantics of @earendil-works/pi-tui's KillRing. */
 class FakeKillRing implements KillRingLike {
@@ -136,4 +142,86 @@ test("mirrors the cycled entry after yank-pop", () => {
 	sync.afterKey(before);
 
 	assert.equal(clipboard.value, "b");
+});
+
+test("expands paste markers in a single pass and keeps unknown markers", () => {
+	const pastes = new Map<number, string>([
+		[1, "first [paste #2 10 chars]"],
+		[2, "second"],
+		[3, "third"],
+	]);
+
+	const expanded = expandPasteMarkers(
+		"a [paste #1 1167 chars] b [paste #2 +12 lines] c [paste #3] d [paste #9 5 chars]",
+		pastes,
+	);
+
+	assert.equal(expanded, "a first [paste #2 10 chars] b second c third d [paste #9 5 chars]");
+});
+
+test("preserves dollar replacement patterns inside pasted text", () => {
+	const pastes = new Map<number, string>([[1, "$& $` $' $1"]]);
+
+	assert.equal(expandPasteMarkers("x [paste #1 1167 chars] y", pastes), "x $& $` $' $1 y");
+});
+
+test("expands killed paste markers into the ring and clipboard", () => {
+	const rawRing = new FakeKillRing();
+	const clipboard = new FakeClipboard();
+	const pastes = new Map<number, string>([[1, "full pasted body"]]);
+	const editorRing = expandKillRingPushes(rawRing, () => pastes);
+	const sync = new KillRingClipboardSync(rawRing, clipboard);
+
+	const before = sync.top();
+	editorRing.push("prefix [paste #1 1167 chars] suffix", { prepend: true, accumulate: false });
+	sync.afterKey(before);
+
+	assert.equal(rawRing.peek(), "prefix full pasted body suffix");
+	assert.equal(clipboard.value, "prefix full pasted body suffix");
+});
+
+test("does not re-expand marker-like text from earlier accumulated kills", () => {
+	const rawRing = new FakeKillRing();
+	const clipboard = new FakeClipboard();
+	const pastes = new Map<number, string>([
+		[1, "contains [paste #2 10 chars]"],
+		[2, "SHOULD NOT APPEAR"],
+	]);
+	const editorRing = expandKillRingPushes(rawRing, () => pastes);
+	const sync = new KillRingClipboardSync(rawRing, clipboard);
+
+	let before = sync.top();
+	editorRing.push("[paste #1 1167 chars]", { prepend: true, accumulate: false });
+	sync.afterKey(before);
+
+	before = sync.top();
+	editorRing.push("lead ", { prepend: true, accumulate: true });
+	sync.afterKey(before);
+
+	assert.equal(rawRing.peek(), "lead contains [paste #2 10 chars]");
+	assert.equal(clipboard.value, "lead contains [paste #2 10 chars]");
+});
+
+test("reads the current pastes map after undo replaces the reference", () => {
+	const rawRing = new FakeKillRing();
+	let pastes = new Map<number, string>([[1, "old"]]);
+	const editorRing = expandKillRingPushes(rawRing, () => pastes);
+
+	pastes = new Map<number, string>([[1, "restored"]]);
+	editorRing.push("[paste #1 1167 chars]", { prepend: false, accumulate: false });
+
+	assert.equal(rawRing.peek(), "restored");
+});
+
+test("does not expand marker text copied from the external clipboard on yank", () => {
+	const rawRing = new FakeKillRing();
+	const clipboard = new FakeClipboard();
+	const pastes = new Map<number, string>([[1, "unrelated active paste"]]);
+	expandKillRingPushes(rawRing, () => pastes);
+	const sync = new KillRingClipboardSync(rawRing, clipboard);
+	clipboard.value = "[paste #1 1167 chars]";
+
+	sync.beforeYank();
+
+	assert.equal(rawRing.peek(), "[paste #1 1167 chars]");
 });

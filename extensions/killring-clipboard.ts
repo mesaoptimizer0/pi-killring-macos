@@ -3,9 +3,11 @@
  *
  * Ctrl+K / Ctrl+U (and the other kill commands) keep pi's kill ring as the
  * source of truth and mirror its newest entry to the OS clipboard, so
- * repeated Ctrl+U grows one clipboard entry. Ctrl+Y first seeds the ring
- * from the clipboard, so text copied outside pi can be yanked, and Alt+Y
- * (yank-pop) mirrors the cycled entry back.
+ * repeated Ctrl+U grows one clipboard entry. Paste markers (`[paste #1 ...]`)
+ * are expanded when killed so neither the ring nor the clipboard stores a
+ * dangling marker. Ctrl+Y first seeds the ring from the clipboard, so text
+ * copied outside pi can be yanked verbatim, and Alt+Y (yank-pop) mirrors
+ * the cycled entry back.
  */
 
 import {
@@ -15,11 +17,16 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import type { EditorTheme, TUI } from "@earendil-works/pi-tui";
 import { systemClipboard } from "./lib/clipboard.ts";
-import { KillRingClipboardSync, type KillRingLike } from "./lib/sync.ts";
+import {
+	KillRingClipboardSync,
+	expandKillRingPushes,
+	type KillRingLike,
+} from "./lib/sync.ts";
 
-/** The editor keeps its kill ring private; the field exists at runtime. */
+/** The editor keeps its kill ring and paste table private; both exist at runtime. */
 interface KillRingHost {
 	killRing: KillRingLike;
+	pastes: ReadonlyMap<number, string>;
 }
 
 class KillRingClipboardEditor extends CustomEditor {
@@ -29,8 +36,10 @@ class KillRingClipboardEditor extends CustomEditor {
 	constructor(tui: TUI, theme: EditorTheme, keybindings: KeybindingsManager) {
 		super(tui, theme, keybindings, { embedWorkingStatus: true });
 		this.kb = keybindings;
-		const ring = (this as unknown as KillRingHost).killRing;
-		this.sync = new KillRingClipboardSync(ring, systemClipboard());
+		const host = this as unknown as KillRingHost;
+		const rawRing = host.killRing;
+		host.killRing = expandKillRingPushes(rawRing, () => host.pastes);
+		this.sync = new KillRingClipboardSync(rawRing, systemClipboard());
 	}
 
 	handleInput(data: string): void {
