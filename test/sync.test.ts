@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
 	KillRingClipboardSync,
+	collapseLargeYank,
 	expandKillRingPushes,
 	expandPasteMarkers,
+	removeCollapsedYank,
 	type Clipboard,
 	type KillRingLike,
+	type PasteStore,
 } from "../extensions/lib/sync.ts";
 
 /** Mirrors the semantics of @earendil-works/pi-tui's KillRing. */
@@ -224,4 +227,54 @@ test("does not expand marker text copied from the external clipboard on yank", (
 	sync.beforeYank();
 
 	assert.equal(rawRing.peek(), "[paste #1 1167 chars]");
+});
+
+test("keeps short yanks inline without touching the paste store", () => {
+	const store: PasteStore = { pastes: new Map(), pasteCounter: 0 };
+
+	assert.equal(collapseLargeYank("a".repeat(1000), store), undefined);
+	assert.equal(collapseLargeYank(Array(10).fill("line").join("\n"), store), undefined);
+	assert.equal(store.pastes.size, 0);
+	assert.equal(store.pasteCounter, 0);
+});
+
+test("collapses yanks over 1000 chars into a char-count paste marker", () => {
+	const store: PasteStore = { pastes: new Map(), pasteCounter: 0 };
+	const body = "A".repeat(1167);
+
+	const collapsed = collapseLargeYank(body, store);
+
+	assert.deepEqual(collapsed, { id: 1, marker: "[paste #1 1167 chars]" });
+	assert.equal(store.pastes.get(1), body);
+	assert.equal(store.pasteCounter, 1);
+});
+
+test("collapses yanks over 10 lines into a line-count paste marker", () => {
+	const store: PasteStore = { pastes: new Map(), pasteCounter: 0 };
+	const body = Array(11).fill("x").join("\r\n");
+
+	const collapsed = collapseLargeYank(body, store);
+
+	assert.deepEqual(collapsed, { id: 1, marker: "[paste #1 +11 lines]" });
+	assert.equal(store.pastes.get(1), Array(11).fill("x").join("\n"));
+});
+
+test("removes collapsed yank entries and only rolls back the latest counter", () => {
+	const store: PasteStore = {
+		pastes: new Map([
+			[1, "first"],
+			[2, "second"],
+		]),
+		pasteCounter: 2,
+	};
+
+	removeCollapsedYank(2, store);
+	assert.equal(store.pastes.has(2), false);
+	assert.equal(store.pasteCounter, 1);
+
+	store.pastes.set(2, "newer");
+	store.pasteCounter = 2;
+	removeCollapsedYank(1, store);
+	assert.equal(store.pastes.has(1), false);
+	assert.equal(store.pasteCounter, 2);
 });

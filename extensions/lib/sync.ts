@@ -59,6 +59,59 @@ export function expandKillRingPushes(
 	};
 }
 
+/** Thresholds matching pi-tui's Editor.handlePaste(). */
+export const PASTE_COLLAPSE_MAX_LINES = 10;
+export const PASTE_COLLAPSE_MAX_CHARS = 1000;
+
+export interface PasteStore {
+	readonly pastes: Map<number, string>;
+	pasteCounter: number;
+}
+
+export interface CollapsedYank {
+	readonly id: number;
+	readonly marker: string;
+}
+
+/**
+ * Normalize text the same way pi-tui's Editor.handlePaste() does and collapse
+ * it into a `[paste #N ...]` marker when it exceeds 10 lines or 1000 chars.
+ * Mutates `store` only when collapsed.
+ */
+export function collapseLargeYank(text: string, store: PasteStore): CollapsedYank | undefined {
+	const normalized = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/\t/g, "    ");
+	let filtered = "";
+	for (const char of normalized) {
+		if (char === "\n" || char.charCodeAt(0) >= 32) {
+			filtered += char;
+		}
+	}
+	const lines = filtered.split("\n");
+	if (lines.length <= PASTE_COLLAPSE_MAX_LINES && filtered.length <= PASTE_COLLAPSE_MAX_CHARS) {
+		return undefined;
+	}
+	store.pasteCounter++;
+	const id = store.pasteCounter;
+	store.pastes.set(id, filtered);
+	const marker =
+		lines.length > PASTE_COLLAPSE_MAX_LINES
+			? `[paste #${id} +${lines.length} lines]`
+			: `[paste #${id} ${filtered.length} chars]`;
+	return { id, marker };
+}
+
+/**
+ * Remove a previously collapsed yank entry from `store`. Decrements
+ * `pasteCounter` only when `id` is the latest allocated id so higher ids
+ * never collide.
+ */
+export function removeCollapsedYank(id: number, store: PasteStore): void {
+	store.pastes.delete(id);
+	if (id === store.pasteCounter && store.pasteCounter > 0) {
+		store.pasteCounter--;
+	}
+}
+
 export class KillRingClipboardSync {
 	private readonly ring: KillRingLike;
 	private readonly clipboard: Clipboard;
