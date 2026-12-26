@@ -10,7 +10,6 @@
     "emacs"
   ],
   "type": "module",
-  "private": true,
   "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "test": "TZ=UTC node --test"
