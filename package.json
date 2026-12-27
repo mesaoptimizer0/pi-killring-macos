@@ -10,7 +10,11 @@
     "emacs"
   ],
   "type": "module",
+  "author": "mesaoptimizer",
   "license": "SEE LICENSE IN LICENSE",
+  "files": [
+    "extensions"
+  ],
   "scripts": {
     "test": "TZ=UTC node --test"
   },
