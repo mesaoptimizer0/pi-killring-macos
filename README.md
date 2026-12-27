@@ -12,7 +12,7 @@ pi install https://github.com/mesaoptimizer0/pi-killring-macos
 
 ## How it behaves
 
-`Ctrl-K` cuts (or 'kills') the text into pi's [kill ring](https://www.gnu.org/software/emacs/manual/html_node/emacs/Kill-Ring.html) and copies it to the macOS clipboard via `pbcopy` (`Ctrl-W` and `Alt-D` do this too).
+`Ctrl-K` cuts (or 'kills') the text into pi's kill ring and copies it to the macOS clipboard via `pbcopy` (`Ctrl-W` and `Alt-D` do this too).
 
 After three consecutive `Ctrl-U` actions, you have one clipboard entry that contains all the text that was killed.
 
