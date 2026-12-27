@@ -12,6 +12,14 @@
   "type": "module",
   "author": "mesaoptimizer",
   "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "git+https://codeberg.org/mesaoptimizer/pi-killring-macos.git"
+  },
+  "homepage": "https://codeberg.org/mesaoptimizer/pi-killring-macos#readme",
+  "bugs": {
+    "url": "https://codeberg.org/mesaoptimizer/pi-killring-macos/issues"
+  },
   "files": [
     "extensions"
   ],
