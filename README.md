@@ -1,6 +1,6 @@
 # pi-killring-macos
 
-It's a pi extension that allows bidirectional sync of the native input clipboard of pi's TUI with the macOS desktop clipboard.
+It's a [pi](https://pi.dev) extension that allows bidirectional sync of the native input clipboard of pi's TUI with the macOS desktop clipboard.
 
 By default, a pi process has its own internal clipboard that stores any cut or copied text inside it. This prevents other pi processes or any other macOS application from accessing the text.
 
