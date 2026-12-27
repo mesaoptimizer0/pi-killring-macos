@@ -7,7 +7,7 @@ By default, a pi process has its own internal clipboard that stores any cut or c
 ## Install
 
 ```sh
-pi install https://codeberg.org/mesaoptimizer/pi-killring-macos
+pi install https://github.com/mesaoptimizer0/pi-killring-macos
 ```
 
 ## How it behaves
